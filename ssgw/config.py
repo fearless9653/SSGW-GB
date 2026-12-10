@@ -106,6 +106,18 @@ class Config:
     def scale_overlay_to_base(self) -> bool:
         return bool(self.get("upm", "scale_overlay_to_base", default=True))
 
+    @property
+    def overlay_optical_scale(self) -> float:
+        """UPM 对齐之后，覆盖端再统一放大的光学系数。缺省 1.0。"""
+        raw = self.get("upm", "overlay_optical_scale", default=1.0)
+        try:
+            value = float(raw)
+        except (TypeError, ValueError) as exc:
+            raise ConfigError("upm.overlay_optical_scale 必须是正数，当前为 %r" % raw) from exc
+        if value <= 0:
+            raise ConfigError("upm.overlay_optical_scale 必须是正数，当前为 %r" % raw)
+        return value
+
     def source(self, role: str) -> dict:
         if role not in self.data:
             raise ConfigError("配置缺少字段：%s" % role)

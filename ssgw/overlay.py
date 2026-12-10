@@ -139,15 +139,20 @@ def overlay_one(
     base_upm = _expected_upm(cfg.source("base"), base, base_path, "底本")
     overlay_upm = _expected_upm(cfg.source("overlay"), overlay, overlay_path, "覆盖")
     if cfg.scale_overlay_to_base:
-        scale = base_upm / overlay_upm
+        upm_scale = base_upm / overlay_upm
     else:
         if base_upm != overlay_upm:
             raise RuntimeError(
                 "已关闭 UPM 缩放，但底本 UPM=%s、覆盖字体 UPM=%s 不一致"
                 % (base_upm, overlay_upm)
             )
-        scale = 1.0
-    print("  UPM 底本=%s 覆盖=%s 缩放=%s" % (base_upm, overlay_upm, scale))
+        upm_scale = 1.0
+    optical = cfg.overlay_optical_scale
+    scale = upm_scale * optical
+    print(
+        "  UPM 底本=%s 覆盖=%s UPM缩放=%s 光学放大=%s 合计缩放=%s"
+        % (base_upm, overlay_upm, upm_scale, optical, scale)
+    )
 
     for tag in ("fvar", "avar", "STAT"):
         if tag in overlay:

@@ -35,9 +35,11 @@ def _parse_cp(value) -> int:
 
 
 def _scale_for(base: TTFont, overlay: TTFont, cfg: Config) -> float:
-    if not cfg.scale_overlay_to_base:
-        return 1.0
-    return base["head"].unitsPerEm / overlay["head"].unitsPerEm
+    if cfg.scale_overlay_to_base:
+        upm_scale = base["head"].unitsPerEm / overlay["head"].unitsPerEm
+    else:
+        upm_scale = 1.0
+    return upm_scale * cfg.overlay_optical_scale
 
 
 

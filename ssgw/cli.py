@@ -157,7 +157,7 @@ def _write_release_notes(
 
 ## 本版本做了什么
 
-将两款字体 cmap 交集中的字形（含西文标点与交集内的 PUA）替换为按 unitsPerEm 缩放后的覆盖字体轮廓与水平度量；保留底本的行高、垂直度量和 UVS。不补覆盖字体独有码位，不拷贝覆盖字体独有私用区字形。西文侧迁入默认生效的 liga（ff / ft / fft）与 GPOS kern，以及可开关的 case / zero（斜杠零不烘焙，打开 zero 后才替换为 Source Sans 的 zero.0s）。Source Sans 默认数字已等宽，不迁 tnum；也不迁移 calt、pnum、onum、风格集、斜体、可变轴与 hinting。
+将两款字体 cmap 交集中的字形（含西文标点与交集内的 PUA）替换为按 unitsPerEm 缩放、并再按光学系数 {optical} 绕基线放大后的覆盖字体轮廓与水平度量；保留底本的行高、垂直度量和 UVS。不补覆盖字体独有码位，不拷贝覆盖字体独有私用区字形。西文侧迁入默认生效的 liga（ff / ft / fft）与 GPOS kern，以及可开关的 case / zero（斜杠零不烘焙，打开 zero 后才替换为 Source Sans 的 zero.0s）。Source Sans 默认数字已等宽，不迁 tnum；也不迁移 calt、pnum、onum、风格集、斜体、可变轴与 hinting。
 
 本 Release 仅包含静态比例宽字重：{weights}。
 
@@ -179,6 +179,7 @@ def _write_release_notes(
         overlay_ver=overlay_ver,
         overlay_url=overlay.get("url") or "",
         weights=weights,
+        optical=("%g" % cfg.overlay_optical_scale),
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")

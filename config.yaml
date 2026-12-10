@@ -25,6 +25,9 @@ output:
 
 upm:
   scale_overlay_to_base: true  # 覆盖字体轮廓与水平度量缩放到底本 UPM
+  # UPM 对齐之后，再把覆盖端轮廓、水平度量和 kern 绕基线统一放大。
+  # 1.075 = 放大 7.5%，使 Regular 大写高度对齐文楷自己的西文大写。不改文楷汉字，不改行高和垂直度量。
+  overlay_optical_scale: 1.075
 
 # 不得作为空白分词后的菜单主名称出现；版权与许可声明（nameID 0/13/14）不受此限。
 # Adobe 保留字体名 Source；家族名 SSGW GB 不含 Source / LXGW / 霞鹜。
