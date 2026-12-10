@@ -1,0 +1,38 @@
+# 源字体与融合成品不得进入本仓库
+*.ttf
+*.otf
+*.ttc
+*.woff
+*.woff2
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# 本地下载、缓存与输出目录
+/build/
+/output/
+/cache/
+/downloads/
+/vendor/
+/overlay-output/
+
+# 本机私有配置（可写绝对路径，切勿提交）
+*.local.yaml
+*.local.yml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.env
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

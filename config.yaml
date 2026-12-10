@@ -1,0 +1,159 @@
+# SSGW-GB 默认融合配置。本地字体目录通过 --base-dir / --overlay-dir 传入，不写入本文件。
+
+family:
+  name: SSGW GB
+  ps_name: SSGWGB
+  vendor_id: SSGW  # OS/2 achVendID，必须恰好 4 个字符
+  glyph_prefix: "ss."
+
+# 对外版本号去掉 tag 的 v 前缀，覆盖端再去掉 Adobe 字体包 tag 末尾的 R，按「底本-覆盖」拼接。
+# 例如文楷 v1.530 + Source Sans 3.052R -> 1.530-3.052。
+# head.fontRevision 只能存 16.16 定点数，默认取底本版本；完整版本写在 nameID 5。
+version:
+  pattern: "{base}-{overlay}"
+  name_table: "Version {version}"
+  font_revision_from: base
+
+weights:
+  - name: Light
+  - name: Regular
+  - name: Medium
+
+output:
+  filename: "{ps_name}-{weight}.ttf"
+  ofl_file: OFL.txt
+
+upm:
+  scale_overlay_to_base: true  # 覆盖字体轮廓与水平度量缩放到底本 UPM
+
+# 不得作为空白分词后的菜单主名称出现；版权与许可声明（nameID 0/13/14）不受此限。
+# Adobe 保留字体名 Source；家族名 SSGW GB 不含 Source / LXGW / 霞鹜。
+reserved_names:
+  - Source
+  - SourceSans
+  - Source Sans
+  - SourceSans3
+  - Source Sans 3
+  - LXGW
+  - 霞鹜
+  - 霞鶩
+  - 霞鷗
+  - 落霞孤鹜
+  - 落霞孤鶩
+  - 落霞孤鷗
+
+copyright:
+  # 保留上游声明，并注明文楷 ADDITIONAL PERMISSION 不适用于本融合。
+  statements:
+    - >-
+      Copyright 2022-2026 LXGW (https://github.com/lxgw/LxgwWenKaiGB), with Reserved Font Name
+      '霞鹜', '霞鶩', '落霞孤鹜', '落霞孤鶩' and 'LXGW'. [ADDITIONAL PERMISSION] The Reserved Font
+      Names '霞鹜', '霞鶩', '落霞孤鹜', '落霞孤鶩' and 'LXGW' may continue to be used in Modified
+      Versions recompiled from the Original Version, without modifications to the font source
+      code; or in Modified Versions subsetted or converted to other formats (e.g., WOFF/WOFF2)
+      solely for web font delivery, provided such Modified Versions are not made available as
+      installable desktop fonts (e.g., on mainstream platforms like Google Fonts, or third-party
+      non-commercial platforms recognized by the author @lxgw; other web font platforms please
+      contact the author @lxgw for confirmation).
+    - Copyright 2020 The Klee Project Authors (https://github.com/fontworks-fonts/Klee)
+    - Copyright 2010-2023 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+    - >-
+      Copyright 2026 The SSGW GB Project Authors. This derived font is named SSGW GB
+      and does not use the reserved font names of the source projects as the primary menu
+      family name. The [ADDITIONAL PERMISSION] reproduced above comes from LXGW WenKai GB
+      and does not apply to this Modified Version, which replaces glyphs and is not a mere
+      recompile, subset, or format conversion.
+  must_contain:
+    - Adobe
+    - Source
+    - LXGW
+    - Klee Project Authors
+
+license:
+  name: SIL Open Font License, Version 1.1
+  text: >-
+    This Font Software is licensed under the SIL Open Font License, Version 1.1.
+    This license is available with a FAQ at: https://openfontlicense.org
+  url: https://openfontlicense.org
+
+# 使用比例宽 TTF，排除 Mono。
+base:
+  github: lxgw/LxgwWenkaiGB
+  expected_upm: 1000
+  local_filename: "LXGWWenKaiGB-{weight}.ttf"
+  release:
+    stable_only: true
+    reject_tag_pattern: '(?i)(^|[-._])(rc|pre|alpha|beta|nightly|snapshot)([-._]|$)'
+    assets:
+      - kind: file
+        name: "LXGWWenKaiGB-{weight}.ttf"
+        exclude: "*Mono*"
+      - kind: archive
+        name: "lxgw-wenkai-gb-v{version}.zip"
+        inner: "**/LXGWWenKaiGB-{weight}.ttf"
+        inner_exclude: "*Mono*"
+
+# Source Sans：只跟随以 R 结尾的字体发布 Release（如 3.052R；附件含 OTF/TTF/VF/WOFF/WOFF2）。
+# 无 R 的标签（如 3.052）没有上传的字体包，更像源码；GitHub Source code zip 不算字体包。
+# 另要求可匹配静态 TTF 附件。使用 TTF 比例宽正体，排除 Italic / VF。
+# 版本展示去掉 tag 末尾 R（3.052R -> 3.052）。
+overlay:
+  github: adobe-fonts/source-sans
+  expected_upm: 1000
+  local_filename: "SourceSans3-{weight}.ttf"
+  release:
+    stable_only: true
+    require_font_assets: true
+    strip_trailing_r: true
+    require_r_tag: true
+    reject_tag_pattern: '(?i)(^|[-._])(rc|pre|alpha|beta|nightly|snapshot)([-._]|$)'
+    assets:
+      - kind: archive
+        name: "TTF-source-sans-*.zip"
+        inner: "**/SourceSans3-{weight}.ttf"
+        inner_exclude:
+          - "*It*"
+          - "*Italic*"
+          - "*VF*"
+          - "*Mono*"
+
+# OpenType 特性：liga/kern 默认生效；case / zero 可开关。
+# 不烘焙斜杠零（U+0030 仍为普通 0；打开 zero 后才换成 Source Sans 的 zero.0s）。
+# Source Sans 无 tnum（默认数字已等宽）；不迁入 pnum/onum/calt/风格集等。
+features:
+  import:
+    - liga
+    - kern
+  optional:
+    - case
+    - zero
+
+verify:
+  check_ascii_letters_digits: true
+  must_match_overlay:
+    - 0x2010  # hyphen
+    - 0x2018
+    - 0x2019
+    - 0x201A
+    - 0x201B
+    - 0x201C
+    - 0x201D
+    - 0x201E
+    - 0x201F
+    - 0x2026  # ellipsis
+    - 0x0022
+    - 0x0027
+    - 0x00AB
+    - 0x00BB
+    - 0x2E3A  # two-em dash
+    - 0x2E3B  # three-em dash
+  must_remain_base:
+    - 0x4E00
+    - 0x4E8C
+    - 0x6587
+    - 0x6977
+    - 0x3001
+    - 0x3002
+    - 0xFF0C
+    - 0xFF01
+    - 0xAC00

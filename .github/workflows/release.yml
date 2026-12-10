@@ -1,0 +1,160 @@
+# 每天检查上游稳定 Release；覆盖端跳过无静态字体附件的版本。先解析拼接版本，若尚不存在再融合、校验并发布。
+# 权限仅授予发布所需的 contents: write。需自行配置远程后才会真正发布。
+
+name: Build and release
+
+on:
+  schedule:
+    # 01:37 UTC = 09:37 Asia/Shanghai（与 IxgwGB / FiraGW-GB 错开）
+    - cron: "37 1 * * *"
+  workflow_dispatch:
+    inputs:
+      base_tag:
+        description: "底本（文楷）稳定 Release 的 tag（留空则取最新稳定版，例如 v1.530）"
+        required: false
+        default: ""
+      overlay_tag:
+        description: "覆盖（Source Sans）带字体的稳定 Release tag（留空则取最新带 TTF 的稳定版，例如 3.052R）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-and-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+
+      - name: Resolve version and check existing Release
+        id: meta
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          BASE_TAG: ${{ github.event.inputs.base_tag || '' }}
+          OVERLAY_TAG: ${{ github.event.inputs.overlay_tag || '' }}
+        run: |
+          set -euo pipefail
+          args=(--config config.yaml)
+          if [ -n "${BASE_TAG}" ]; then
+            args+=(--base-tag "${BASE_TAG}")
+          fi
+          if [ -n "${OVERLAY_TAG}" ]; then
+            args+=(--overlay-tag "${OVERLAY_TAG}")
+          fi
+          version="$(python -m ssgw version "${args[@]}")"
+          version="${version//$'\r'/}"
+          if [ -z "${version}" ]; then
+            echo "未能解析拼接版本号" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "Font version: ${version}"
+          set +e
+          view_err="$(gh release view "${version}" 2>&1 >/dev/null)"
+          view_rc=$?
+          set -e
+          if [ "${view_rc}" -eq 0 ]; then
+            echo "exists=true" >> "${GITHUB_OUTPUT}"
+            echo "Release ${version} already exists; skip download, build, and publish."
+          elif printf '%s\n' "${view_err}" | grep -Eqi 'HTTP 404|release not found'; then
+            echo "exists=false" >> "${GITHUB_OUTPUT}"
+            echo "Release ${version} does not exist yet; will build."
+          else
+            echo "查询 Release ${version} 失败，不能视为不存在：" >&2
+            printf '%s\n' "${view_err}" >&2
+            exit 1
+          fi
+
+      - name: Fetch, overlay, and verify
+        if: ${{ success() && steps.meta.outputs.exists != 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_TAG: ${{ github.event.inputs.base_tag || '' }}
+          OVERLAY_TAG: ${{ github.event.inputs.overlay_tag || '' }}
+        run: |
+          set -euo pipefail
+          args=(--config config.yaml --out-dir build/out --cache-dir build/cache --manifest build/manifest.json)
+          if [ -n "${BASE_TAG}" ]; then
+            args+=(--base-tag "${BASE_TAG}")
+          fi
+          if [ -n "${OVERLAY_TAG}" ]; then
+            args+=(--overlay-tag "${OVERLAY_TAG}")
+          fi
+          python -m ssgw build "${args[@]}"
+
+      - name: Publish GitHub Release
+        if: ${{ success() && steps.meta.outputs.exists != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_VERSION}"
+          if [ -z "${version}" ]; then
+            echo "缺少待发布版本号" >&2
+            exit 1
+          fi
+          set +e
+          view_err="$(gh release view "${version}" 2>&1 >/dev/null)"
+          view_rc=$?
+          set -e
+          if [ "${view_rc}" -eq 0 ]; then
+            echo "Release ${version} already exists; skip publishing."
+            exit 0
+          elif printf '%s\n' "${view_err}" | grep -Eqi 'HTTP 404|release not found'; then
+            echo "Release ${version} still absent; will publish."
+          else
+            echo "发布前再次查询 Release ${version} 失败：" >&2
+            printf '%s\n' "${view_err}" >&2
+            exit 1
+          fi
+          shopt -s nullglob
+          assets=(build/out/*.ttf build/out/OFL.txt build/out/intersection-*.txt)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "No release assets found under build/out" >&2
+            exit 1
+          fi
+          python - <<PY
+          import json, sys
+          from pathlib import Path
+          import os
+          version = os.environ.get("RELEASE_VERSION", "")
+          manifest_path = Path("build/manifest.json")
+          if not manifest_path.is_file():
+              print("缺少 build/manifest.json（校验未通过时不会写出清单）", file=sys.stderr)
+              sys.exit(1)
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if manifest.get("verified") is not True:
+              print("清单未标明校验通过，拒绝发布。", file=sys.stderr)
+              sys.exit(1)
+          if manifest.get("version") != version:
+              print("清单版本 %r 与待发布版本 %r 不一致" % (manifest.get("version"), version), file=sys.stderr)
+              sys.exit(1)
+          out = Path(manifest["outputs"]["dir"])
+          missing = []
+          for name in manifest["outputs"]["fonts"] + [manifest["outputs"]["ofl"]] + manifest["outputs"]["intersections"]:
+              if not (out / name).is_file():
+                  missing.append(name)
+          if missing:
+              print("Missing output files:", missing, file=sys.stderr)
+              sys.exit(1)
+          PY
+          gh release create "${version}" \
+            "${assets[@]}" \
+            --title "SSGW GB ${version}" \
+            --notes-file build/out/RELEASE_NOTES.md
